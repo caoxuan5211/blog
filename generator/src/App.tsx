@@ -199,6 +199,7 @@ function HomePage({ site, searchOpen, onCloseSearch }: { site: SiteData; searchO
   const posts = byNewest(site.posts);
   const [query, setQuery] = useState("");
   const browserRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const terms = normalizeSearchText(query).split(" ").filter(Boolean);
   const results = terms.length
     ? posts.filter((post) => terms.every((term) =>
@@ -207,7 +208,12 @@ function HomePage({ site, searchOpen, onCloseSearch }: { site: SiteData; searchO
     : posts;
 
   useEffect(() => {
-    if (!searchOpen) setQuery("");
+    if (!searchOpen) {
+      setQuery("");
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => searchInputRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
   }, [searchOpen]);
 
   useEffect(() => {
@@ -230,6 +236,7 @@ function HomePage({ site, searchOpen, onCloseSearch }: { site: SiteData; searchO
           <div className="inline-search">
             <Icon name="search" />
             <input
+              ref={searchInputRef}
               id="search"
               type="text"
               role="searchbox"
@@ -403,6 +410,7 @@ function PostToc({ headings }: { headings: TocHeading[] }) {
                 href={`#${heading.id}`}
                 className={heading.id === activeId ? "is-current" : undefined}
                 aria-current={heading.id === activeId ? "true" : undefined}
+                onClick={() => setOpen(false)}
               >
                 {heading.text}
               </a>

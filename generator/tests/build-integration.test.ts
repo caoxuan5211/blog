@@ -118,3 +118,21 @@ test("plain Unicode Markdown with optional front matter builds a routed article"
   assert.match(aiPage, /Second/);
   assert.doesNotMatch(aiPage, />Plain</);
 });
+
+test("standard headings preserve their levels and tables are wrapped for horizontal scrolling", async (t) => {
+  const { repo, blog } = await createContentRepo(t);
+  await writeFile(
+    path.join(blog, "metrics.md"),
+    "# Metrics\n\n## Section\n\n### Subsection\n\n| Metric | Unit |\n| --- | --- |\n| MPJPE | mm |\n"
+  );
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "add metrics"], "2026-11-29T14:00:00+08:00");
+
+  runBuild(repo, blog);
+
+  const article = await readFile(path.join(distDir, "blog", "metrics", "index.html"), "utf8");
+  assert.match(article, /<h1>Metrics<\/h1>/);
+  assert.match(article, /<h2[^>]*>Section<\/h2>/);
+  assert.match(article, /<h3[^>]*>Subsection<\/h3>/);
+  assert.match(article, /<div class="table-wrap"><table>/);
+});

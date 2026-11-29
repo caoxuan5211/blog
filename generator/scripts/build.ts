@@ -227,6 +227,19 @@ const renderMarkdown = async (markdown: string): Promise<string> => {
     .use(() => (node: any) => {
       const visit = (target: any) => {
         if (!target || typeof target !== "object") return;
+        if (target.tagName === "table") {
+          const tableNode = {
+            type: target.type,
+            tagName: target.tagName,
+            properties: target.properties,
+            children: target.children
+          };
+          target.type = "element";
+          target.tagName = "div";
+          target.properties = { className: ["table-wrap"] };
+          target.children = [tableNode];
+          return;
+        }
         if (target.tagName === "pre" && Array.isArray(target.children)) {
           const code = target.children.find((child: any) => child.tagName === "code");
           const className = code?.properties?.className || [];
@@ -250,11 +263,17 @@ const renderMarkdown = async (markdown: string): Promise<string> => {
     .use(rehypeStringify, { allowDangerousHtml: true })
     .process(markdown);
 
-  const normalizedHeadings = String(tree)
-    // Demote every heading one level so the page <h1> stays unique,
-    // while preserving relative hierarchy (## must stay under #).
-    .replace(/<h([1-5])(\b[^>]*)>/g, (_full, level: string, attrs: string) => `<h${Number(level) + 1}${attrs}>`)
-    .replace(/<\/h([1-5])>/g, (_full, level: string) => `</h${Number(level) + 1}>`)
+  const rawHtml = String(tree);
+  // Only demote headings if the body still contains an <h1> so the page <h1>
+  // stays unique while standard ##/###/#### sections keep their true levels.
+  const hasBodyH1 = /<h1(?:\s|>)/i.test(rawHtml);
+  const demotedHtml = hasBodyH1
+    ? rawHtml
+        .replace(/<h([1-5])(\b[^>]*)>/g, (_full, level: string, attrs: string) => `<h${Number(level) + 1}${attrs}>`)
+        .replace(/<\/h([1-5])>/g, (_full, level: string) => `</h${Number(level) + 1}>`)
+    : rawHtml;
+
+  const normalizedHeadings = demotedHtml
     .replace(/<h([2-6])([^>]*)>\s*<\/h\1>/g, "")
     // External links open in a new tab without leaking the opener.
     .replace(/<a\s([^>]*href="https?:\/\/[^"]*"[^>]*)>/g, (full, attrs: string) => {
@@ -321,7 +340,7 @@ const writeGeneratedData = async (site: SiteData) => {
     posts: site.posts.map((post) => ({
       ...post,
       html: "",
-      plainText: post.plainText.slice(0, 4000)
+      plainText: post.plainText.slice(0, 20000)
     }))
   };
   const payload = `import type { SiteData } from "../types";\n\nexport const siteData: SiteData = ${JSON.stringify(slim)};\n`;
